@@ -61,7 +61,12 @@ function painel_otp_request(WP_REST_Request $r): WP_REST_Response|WP_Error {
         return new WP_Error('missing_login', 'Campo login é obrigatório.', ['status' => 422]);
     }
 
-    // Resolve usuário
+    // No modo só senha não existe código por e-mail.
+    if ($mode === 'password') {
+        return new WP_Error('otp_disabled', 'Login por código desativado.', ['status' => 403]);
+    }
+
+    // Resolve usuário. Nunca cria conta: usuário só é criado por um administrador.
     if ($mode === 'password_otp') {
         $password = $r['password'] ?? '';
         if (empty($password)) {
@@ -72,24 +77,10 @@ function painel_otp_request(WP_REST_Request $r): WP_REST_Response|WP_Error {
             return new WP_Error('invalid_credentials', 'Credenciais inválidas.', ['status' => 401]);
         }
     } else {
-        // modo otp: busca por login ou email; cria subscriber se não existir
+        // modo otp: busca por login ou e-mail de um usuário já cadastrado
         $user = get_user_by('login', $login) ?: get_user_by('email', $login);
         if (!$user) {
-            if (!is_email($login)) {
-                return new WP_Error('invalid_email', 'Endereço de e-mail inválido.', ['status' => 422]);
-            }
-            $user_id = wp_insert_user([
-                'user_login' => $login,
-                'user_email' => $login,
-                'role'       => 'subscriber',
-                'user_pass'  => wp_generate_password(32, true, true),
-            ]);
-            if (is_wp_error($user_id)) {
-                return new WP_Error('register_failed', 'Não foi possível criar a conta.', ['status' => 500]);
-            }
-            update_user_meta($user_id, 'rhub_first_access', '1');
-            $user = get_user_by('id', $user_id);
-            do_action('painel_otp_new_user_registered', $user);
+            return new WP_Error('invalid_credentials', 'Credenciais inválidas.', ['status' => 401]);
         }
     }
 
