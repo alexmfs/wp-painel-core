@@ -725,7 +725,8 @@ function rh_painel_user_allowed_roles(): array
         return array_keys($wp_roles->roles);
     }
     if (in_array('gestor', (array) $current->roles)) return ['gestor', 'cliente'];
-    return ['cliente'];
+    // Demais papéis (cliente, assinante) não criam usuários.
+    return [];
 }
 
 function rh_format_painel_user(WP_User $u): array
