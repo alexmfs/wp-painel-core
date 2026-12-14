@@ -1439,7 +1439,6 @@ function painel_serialize_cmb2_field(array $field): array
 
     if ($raw_type === 'oauth_button' || $raw_type === 'oauth_button_multi') {
         $out['endpoint'] = $field['endpoint'] ?? '';
-        if ($raw_type === 'oauth_button_multi' && !empty($field['account_fields'])) $out['account_fields'] = array_values($field['account_fields']);
     }
 
     return $out;
