@@ -2346,11 +2346,24 @@ function painel_build_google_auth_url(string $provider, string $scope, WP_REST_R
     ], 200);
 }
 
+/**
+ * Endereço de volta do OAuth: a página em que o usuário estava (frontend_url, ex.: .../me/conexoes), com ?<query>.
+ * Antes o caminho era somado ao frontend_url, que já é a URL inteira da página: virava /me/conexoes/me/conexoes
+ * (rota inexistente, tela branca). Sem caminho, vai para /me/conexoes.
+ */
+function painel_oauth_return_url(string $frontend, string $query): string
+{
+    $p      = parse_url($frontend);
+    $origin = ($p['scheme'] ?? 'http') . '://' . ($p['host'] ?? 'localhost') . (!empty($p['port']) ? ':' . $p['port'] : '');
+    $path   = rtrim($p['path'] ?? '', '/');
+    return $origin . ($path !== '' ? $path : '/me/conexoes') . '?' . $query;
+}
+
 function painel_rest_google_callback(WP_REST_Request $r): never
 {
     $allowed  = array_map('trim', explode(',', getenv('ALLOWED_ORIGIN') ?: 'http://localhost:4200'));
     $frontend = rtrim($allowed[0], '/');
-    $error_url = $frontend . '/me/conexoes?oauth=error';
+    $error_url = painel_oauth_return_url($frontend, 'oauth=error');
 
     $state = sanitize_text_field($r->get_param('state') ?? '');
     $code  = sanitize_text_field($r->get_param('code')  ?? '');
@@ -2368,7 +2381,7 @@ function painel_rest_google_callback(WP_REST_Request $r): never
         $provider = sanitize_key($state_data['provider'] ?? 'google-drive');
         if (!empty($state_data['frontend_url'])) {
             $frontend  = rtrim($state_data['frontend_url'], '/');
-            $error_url = $frontend . '/me/conexoes?oauth=error';
+            $error_url = painel_oauth_return_url($frontend, 'oauth=error');
         }
     } else {
         $user_id  = (int) $state_data;
@@ -2430,7 +2443,7 @@ function painel_rest_google_callback(WP_REST_Request $r): never
         $wpdb->insert($t, array_merge($data, ['user_id' => $user_id, 'provider' => $provider]));
     }
 
-    wp_redirect($frontend . '/me/conexoes?oauth=success'); exit;
+    wp_redirect(painel_oauth_return_url($frontend, 'oauth=success')); exit;
 }
 
 function painel_rest_disconnect_provider(WP_REST_Request $r): WP_REST_Response|WP_Error
